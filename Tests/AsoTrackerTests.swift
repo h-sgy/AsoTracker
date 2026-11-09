@@ -86,7 +86,7 @@ final class KeywordStoreTests: XCTestCase {
         let store = try makeStore()
         let day = 86400.0
         try store.recordRatings(["1": Rating(value: 4, count: 10, reviews: 2)], for: ["1"], store: "jp", at: 10 * day)
-        try store.recordRatings(["1": Rating(value: 4, count: 12, reviews: 3)], for: ["1"], store: "jp", at: 11 * day)
+        try store.recordRatings(["1": Rating(value: 4.5, count: 12, reviews: 3)], for: ["1"], store: "jp", at: 11 * day)
         try store.recordRatings(["1": Rating(value: 5, count: 5)], for: ["1"], store: "us", at: 10 * day)
         try store.recordRatings(["1": Rating(value: 5, count: 6)], for: ["1"], store: "us", at: 11 * day)
         try store.recordRatings(["1": Rating(value: 3, count: 1)], for: ["1"], store: "dz", at: 1 * day) // stale, Astro era
@@ -94,11 +94,15 @@ final class KeywordStoreTests: XCTestCase {
         let jp = try store.latestRating(appID: "1", store: "jp")
         XCTAssertEqual(jp?.countChange, 2)
         XCTAssertEqual(jp?.reviewsChange, 1)
-        XCTAssertNil(try store.latestRating(appID: "1", store: "dz")?.countChange)
+        XCTAssertEqual(jp?.valueChange ?? 0, 0.5, accuracy: 1e-9)
+        let dz = try store.latestRating(appID: "1", store: "dz")
+        XCTAssertNil(dz?.countChange)
+        XCTAssertNil(dz?.valueChange)
         let all = try store.latestRating(appID: "1", store: KeywordStore.allStores)
         XCTAssertEqual(all?.count, 22)        // latest of each store, dz included
         XCTAssertEqual(all?.countChange, 3)   // jp +2, us +1; dz's old +3 left out
         XCTAssertEqual(all?.reviewsChange, 1)
+        XCTAssertEqual(all?.valueChange ?? 0, 96.0 / 22 - 77.0 / 19, accuracy: 1e-9) // dz weighs in unchanged on both sides
     }
 
     func testConnectTokenIsVerifiableES256() throws {

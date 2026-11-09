@@ -36,6 +36,7 @@ struct Rating: Equatable {
     var reviews: Int? = nil  // written reviews; own apps via App Store Connect only
     var countChange: Int? = nil    // vs. previous record; read side only
     var reviewsChange: Int? = nil
+    var valueChange: Double? = nil
 }
 
 /// Finder-style color label on a keyword.

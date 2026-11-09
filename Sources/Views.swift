@@ -268,7 +268,7 @@ struct ContentView: View {
                 if let r = library.rating, let v = r.value, let n = r.count {
                     Button { showingRatingHistory = true } label: {
                         HStack(spacing: 14) {
-                            (Text("★ ").foregroundStyle(ratingColor(v)) + Text(v.formatted(.number.precision(.fractionLength(1)))).bold())
+                            (Text("★ ").foregroundStyle(ratingColor(v)) + Text(v.formatted(.number.precision(.fractionLength(1)))).bold() + change(r.valueChange))
                             Text("評価 ") + Text(n.formatted()).bold() + Text(" 件") + change(r.countChange)
                             Image(systemName: "chart.xyaxis.line").foregroundStyle(.secondary)
                         }
@@ -300,8 +300,17 @@ struct ContentView: View {
     /// " +3" / " −2" since the previous record; empty when unchanged or unknown.
     private func change(_ d: Int?) -> Text {
         guard let d, d != 0 else { return Text("") }
-        return Text(d > 0 ? " +\(d.formatted())" : " −\((-d).formatted())")
-            .font(.system(size: 12, weight: .semibold)).foregroundStyle(d > 0 ? Color.up : Color.down)
+        return delta(d > 0 ? " +\(d.formatted())" : " −\((-d).formatted())", up: d > 0)
+    }
+
+    /// " ↑0.01" / " ↓0.02" for the average; empty when it rounds to 0.00.
+    private func change(_ d: Double?) -> Text {
+        guard let d, abs(d) >= 0.005 else { return Text("") }
+        return delta(" \(d > 0 ? "↑" : "↓")\(abs(d).formatted(.number.precision(.fractionLength(2))))", up: d > 0)
+    }
+
+    private func delta(_ s: String, up: Bool) -> Text {
+        Text(s).font(.system(size: 12, weight: .semibold)).foregroundStyle(up ? Color.up : Color.down)
     }
 
     private var keywordTable: some View {

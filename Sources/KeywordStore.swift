@@ -165,7 +165,8 @@ final class KeywordStore {
 
     /// Latest recorded rating for an app in one store; with `allStores`, each store's latest summed
     /// (counts added, average weighted by rating count). Changes are against each store's previous
-    /// record, counting only stores refreshed in the latest update so stale stores don't repeat old moves.
+    /// record, counting only stores refreshed in the latest update so stale stores don't repeat old moves;
+    /// the average's change compares against the same weighted average with those previous records swapped in.
     func latestRating(appID: String, store: String) throws -> Rating? {
         var found: Rating?
         try db.query("""
@@ -175,18 +176,23 @@ final class KeywordStore {
                 FROM ratings r
                 WHERE r.app_id = ?1 AND (?2 = '*' OR r.store = ?2)
                   AND r.date = (SELECT max(date) FROM ratings WHERE app_id = ?1 AND store = r.store)
+            ), paired AS (
+                SELECT l.*, p.rating AS prev_rating, p.count AS prev_count
+                FROM latest l LEFT JOIN ratings p ON l.fresh AND p.app_id = ?1 AND p.store = l.store
+                  AND p.date = (SELECT max(date) FROM ratings WHERE app_id = ?1 AND store = l.store AND date < l.date AND count IS NOT NULL)
             )
             SELECT sum(l.rating * l.count) / sum(l.count), sum(l.count), sum(l.reviews),
-                   sum(CASE WHEN l.fresh THEN l.count - (SELECT p.count FROM ratings p
-                       WHERE p.app_id = ?1 AND p.store = l.store AND p.date < l.date AND p.count IS NOT NULL
-                       ORDER BY p.date DESC LIMIT 1) END),
+                   sum(l.count - l.prev_count),
                    sum(CASE WHEN l.fresh THEN l.reviews - (SELECT p.reviews FROM ratings p
                        WHERE p.app_id = ?1 AND p.store = l.store AND p.date < l.date AND p.reviews IS NOT NULL
-                       ORDER BY p.date DESC LIMIT 1) END)
-            FROM latest l
+                       ORDER BY p.date DESC LIMIT 1) END),
+                   CASE WHEN count(l.prev_count) > 0 THEN sum(l.rating * l.count) / sum(l.count)
+                       - sum(coalesce(l.prev_rating, l.rating) * coalesce(l.prev_count, l.count)) / sum(coalesce(l.prev_count, l.count)) END
+            FROM paired l
             HAVING count(*) > 0
             """, [appID, store]) {
-            found = Rating(value: $0.double(0), count: $0.int(1), reviews: $0.int(2), countChange: $0.int(3), reviewsChange: $0.int(4))
+            found = Rating(value: $0.double(0), count: $0.int(1), reviews: $0.int(2), countChange: $0.int(3), reviewsChange: $0.int(4),
+                           valueChange: $0.double(5))
         }
         return found
     }
